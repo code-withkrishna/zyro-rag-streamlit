@@ -1,5 +1,6 @@
 streamlit
 langchain
+langchain-classic
 langchain-community
 langchain-text-splitters
 langchain-huggingface
@@ -8,5 +9,6 @@ langchain-core
 faiss-cpu
 pypdf
 sentence-transformers
+rank_bm25
 langsmith
 python-dotenv

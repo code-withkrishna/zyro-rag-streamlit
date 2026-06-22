@@ -16,12 +16,15 @@ BEFORE DEPLOYING:
 """
 
 import os
+import re
 import streamlit as st
 
 from langchain_community.document_loaders import PyPDFDirectoryLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_community.vectorstores import FAISS
+from langchain_community.retrievers import BM25Retriever
+from langchain_classic.retrievers import EnsembleRetriever
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_groq import ChatGroq
@@ -36,7 +39,7 @@ st.set_page_config(
 )
 
 CORPUS_PATH = "zyro-dynamics-hr-corpus"  # folder of PDFs next to this file in the repo
-LLM_MODEL = "openai/gpt-oss-20b"          # fast Groq model; swap to "openai/gpt-oss-120b" for higher quality
+LLM_MODEL = "openai/gpt-oss-120b"  # bigger model = more complete, accurate answers
 
 REFUSAL_MESSAGE = (
     "I can only answer HR-related questions from Zyro Dynamics' internal policy "
@@ -70,8 +73,15 @@ official Zyro Dynamics HR policy documents.
 
 Rules:
 - Base your answer strictly on the provided context. Do not use outside knowledge.
-- If the context doesn't fully answer the question, say so plainly instead of guessing.
-- Be concise and professional. Use bullet points for multi-part answers.
+- Be THOROUGH: include every relevant number, percentage, eligibility condition,
+  deadline, and exception found in the context, even if the question only asks
+  the headline figure. A short correct number with no supporting detail scores
+  worse than a complete, well-grounded answer.
+- If the question has multiple parts, answer every part explicitly.
+- If the context doesn't fully answer the question, say so plainly instead of
+  guessing -- but still share whatever relevant detail the context does contain.
+- Write in full sentences for explanations; use bullet points only for genuinely
+  separate facts (e.g. a list of eligibility criteria).
 - Quote specific numbers, timelines, and policy names exactly as stated in the context.
 
 Context:
@@ -94,18 +104,50 @@ Policy, Onboarding & Separation Policy, Travel & Expense Policy.
 
 The chatbot must classify as OUT_OF_SCOPE any question about:
 - Applying for a job / the external recruitment or hiring process for candidates
+  (these documents only cover post-offer onboarding, not how to get hired)
 - Company financial performance, revenue, funding, or stock price
 - Product features or competitive comparisons of Zyro's own products or rivals
 - Other companies' HR policies
-- Personalized figures the documents don't define generically (e.g. "how many
-  stock options will I personally get")
+- A personal, individual figure the documents don't define generically (e.g. "how
+  many stock options will I personally get", "what is my exact CTC")
 - Anything unrelated to Zyro Dynamics HR policy
+
+IMPORTANT -- mixed questions: if a question combines a generic policy fact (which
+the documents DO define, e.g. the standard ESOP vesting schedule) with a request
+for personalized/individual data the documents do NOT define (e.g. "...and how
+many options will I get"), classify the WHOLE question as OUT_OF_SCOPE. Do not
+answer the documented half -- refuse entirely, since the question as asked
+cannot be fully and accurately answered.
+
+Examples:
+Q: "What is the ESOP vesting schedule and how many stock options will I receive
+as a new joiner?" -> OUT_OF_SCOPE (second half is personal/undocumented)
+Q: "How many days of Earned Leave do I get after one year?" -> IN_SCOPE
+(generic policy fact, fully documented)
 
 Respond with exactly one word: IN_SCOPE or OUT_OF_SCOPE.
 
 Question: {question}
 Classification:"""
 )
+
+HEADER_PATTERN = re.compile(
+    r"(?:Zyro|Acrux) Dynamics Pvt\. Ltd\.\s*\n.*?\nDoc Code:\s*\S+\s*\n"
+    r"Confidential\s*[—-]\s*For Internal Use Only\s*\nPage \d+\s*\n?"
+)
+COVER_PATTERN = re.compile(
+    r"(?:Zyro|Acrux) Dynamics Pvt\. Ltd\.\s*\n\s*Navigate the Future\s*\n.*?"
+    r"\n\s*Document Owner\s*\n\s*[^\n]*\n",
+    re.DOTALL,
+)
+
+
+def clean_page(text: str) -> str:
+    """Strip repeated PDF running-header + cover-page boilerplate that otherwise
+    dilutes both keyword (BM25) and semantic (embedding) retrieval signal."""
+    text = HEADER_PATTERN.sub("", text)
+    text = COVER_PATTERN.sub("", text)
+    return text.strip()
 
 
 # ----------------------------------------------------------------------------
@@ -116,9 +158,13 @@ def build_pipeline():
     loader = PyPDFDirectoryLoader(CORPUS_PATH)
     documents = loader.load()
 
+    for doc in documents:
+        doc.page_content = clean_page(doc.page_content)
+    documents = [d for d in documents if len(d.page_content) > 20]
+
     splitter = RecursiveCharacterTextSplitter(
-        chunk_size=1000,
-        chunk_overlap=150,
+        chunk_size=1400,
+        chunk_overlap=250,
         separators=["\n\n", "\n", ". ", " ", ""],
     )
     chunks = splitter.split_documents(documents)
@@ -128,12 +174,20 @@ def build_pipeline():
         encode_kwargs={"normalize_embeddings": True},
     )
     vectorstore = FAISS.from_documents(chunks, embeddings)
-    retriever = vectorstore.as_retriever(
+    vector_retriever = vectorstore.as_retriever(
         search_type="mmr",
-        search_kwargs={"k": 5, "fetch_k": 20, "lambda_mult": 0.5},
+        search_kwargs={"k": 6, "fetch_k": 30, "lambda_mult": 0.7},
     )
 
-    llm = ChatGroq(model=LLM_MODEL, temperature=0.1, max_tokens=512)
+    bm25_retriever = BM25Retriever.from_documents(chunks)
+    bm25_retriever.k = 6
+
+    retriever = EnsembleRetriever(
+        retrievers=[bm25_retriever, vector_retriever],
+        weights=[0.4, 0.6],
+    )
+
+    llm = ChatGroq(model=LLM_MODEL, temperature=0.1, max_tokens=768)
 
     return retriever, llm
 
