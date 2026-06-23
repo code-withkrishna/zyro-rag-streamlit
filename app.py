@@ -73,15 +73,15 @@ official Zyro Dynamics HR policy documents.
 
 Rules:
 - Base your answer strictly on the provided context. Do not use outside knowledge.
-- Be THOROUGH: include every relevant number, percentage, eligibility condition,
-  deadline, and exception found in the context, even if the question only asks
-  the headline figure. A short correct number with no supporting detail scores
-  worse than a complete, well-grounded answer.
-- If the question has multiple parts, answer every part explicitly.
+- Directly answer every part of the question with the specific number, date,
+  or eligibility detail the context provides. Don't omit a figure that's
+  directly relevant -- but don't pad the answer with tangential facts from the
+  context that the question didn't ask about, and don't restate the question
+  or add unnecessary hedging/caveats.
 - If the context doesn't fully answer the question, say so plainly instead of
-  guessing -- but still share whatever relevant detail the context does contain.
-- Write in full sentences for explanations; use bullet points only for genuinely
-  separate facts (e.g. a list of eligibility criteria).
+  guessing.
+- Keep the answer focused and to the point: a few clear sentences, or a short
+  bullet list only when the question genuinely has multiple distinct parts.
 - Quote specific numbers, timelines, and policy names exactly as stated in the context.
 
 Context:
@@ -109,19 +109,30 @@ The chatbot must classify as OUT_OF_SCOPE any question about:
 - Product features or competitive comparisons of Zyro's own products or rivals
 - Other companies' HR policies
 - A personal, individual figure the documents don't define generically (e.g. "how
-  many stock options will I personally get", "what is my exact CTC")
+  many stock options will I personally get", "what will my own take-home pay be")
 - Anything unrelated to Zyro Dynamics HR policy
+
+CRITICAL DISTINCTION -- do not confuse these two question types:
+- IN_SCOPE: questions about a STANDARD, DOCUMENTED band/rate/policy that applies
+  to a category of employees (e.g. "What is the CTC range for an L4 grade
+  employee?", "What is the bonus target for Senior grade?"). These ARE answered
+  generically in the Compensation & Benefits Policy and must be treated as
+  IN_SCOPE even though they mention pay-related terms like CTC, salary, or bonus.
+- OUT_OF_SCOPE: questions asking for the employee's OWN personal/individual
+  number, which no policy document defines (e.g. "what is MY CTC", "how many
+  options will I personally get"). The key signal is "my own personal figure"
+  language, NOT the mere presence of a compensation-related word.
 
 IMPORTANT -- mixed questions: if a question combines a generic policy fact (which
 the documents DO define, e.g. the standard ESOP vesting schedule) with a request
 for personalized/individual data the documents do NOT define (e.g. "...and how
-many options will I get"), classify the WHOLE question as OUT_OF_SCOPE. Do not
-answer the documented half -- refuse entirely, since the question as asked
-cannot be fully and accurately answered.
+many options will I get"), classify the WHOLE question as OUT_OF_SCOPE.
 
 Examples:
 Q: "What is the ESOP vesting schedule and how many stock options will I receive
-as a new joiner?" -> OUT_OF_SCOPE (second half is personal/undocumented)
+as a new joiner?" -> OUT_OF_SCOPE (second half asks for a personal number)
+Q: "What is the CTC range and bonus target for an L4 (Senior) grade employee?"
+-> IN_SCOPE (asks about the documented band for a grade, not a personal number)
 Q: "How many days of Earned Leave do I get after one year?" -> IN_SCOPE
 (generic policy fact, fully documented)
 
@@ -176,11 +187,11 @@ def build_pipeline():
     vectorstore = FAISS.from_documents(chunks, embeddings)
     vector_retriever = vectorstore.as_retriever(
         search_type="mmr",
-        search_kwargs={"k": 6, "fetch_k": 30, "lambda_mult": 0.7},
+        search_kwargs={"k": 4, "fetch_k": 20, "lambda_mult": 0.7},
     )
 
     bm25_retriever = BM25Retriever.from_documents(chunks)
-    bm25_retriever.k = 6
+    bm25_retriever.k = 4
 
     retriever = EnsembleRetriever(
         retrievers=[bm25_retriever, vector_retriever],
