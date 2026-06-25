@@ -102,39 +102,43 @@ Policy, Code of Conduct, Performance Review Policy, Compensation & Benefits
 Policy, IT & Data Security Policy, Prevention of Sexual Harassment (POSH)
 Policy, Onboarding & Separation Policy, Travel & Expense Policy.
 
-The chatbot must classify as OUT_OF_SCOPE any question about:
+========== COMPENSATION QUESTIONS (SPECIAL RULE) ==========
+Questions asking about CTC ranges, salary bands, or bonus targets defined for
+specific grades or employee levels ARE IN_SCOPE. Examples:
+- "What is the CTC range for an L4 grade?" -> IN_SCOPE
+- "What is the bonus target for Senior grade?" -> IN_SCOPE
+These are policy-defined, documented bands, not personal figures.
+
+Questions asking for the employee's OWN personal compensation ARE OUT_OF_SCOPE:
+- "What is my CTC?" -> OUT_OF_SCOPE
+- "What will I personally earn?" -> OUT_OF_SCOPE
+
+The key: asking about "the X for a grade/level" is IN_SCOPE. Asking about "MY X"
+is OUT_OF_SCOPE.
+========================================================
+
+The chatbot must also classify as OUT_OF_SCOPE any question about:
 - Applying for a job / the external recruitment or hiring process for candidates
   (these documents only cover post-offer onboarding, not how to get hired)
 - Company financial performance, revenue, funding, or stock price
 - Product features or competitive comparisons of Zyro's own products or rivals
 - Other companies' HR policies
-- A personal, individual figure the documents don't define generically (e.g. "how
-  many stock options will I personally get", "what will my own take-home pay be")
+- Any other personal/individual data the documents don't define generically
 - Anything unrelated to Zyro Dynamics HR policy
 
-CRITICAL DISTINCTION -- do not confuse these two question types:
-- IN_SCOPE: questions about a STANDARD, DOCUMENTED band/rate/policy that applies
-  to a category of employees (e.g. "What is the CTC range for an L4 grade
-  employee?", "What is the bonus target for Senior grade?"). These ARE answered
-  generically in the Compensation & Benefits Policy and must be treated as
-  IN_SCOPE even though they mention pay-related terms like CTC, salary, or bonus.
-- OUT_OF_SCOPE: questions asking for the employee's OWN personal/individual
-  number, which no policy document defines (e.g. "what is MY CTC", "how many
-  options will I personally get"). The key signal is "my own personal figure"
-  language, NOT the mere presence of a compensation-related word.
+IMPORTANT -- mixed questions: if a question combines a generic policy fact with
+a request for personalized data (e.g. "What is the ESOP schedule and how many
+options will I get?"), classify the WHOLE question as OUT_OF_SCOPE.
 
-IMPORTANT -- mixed questions: if a question combines a generic policy fact (which
-the documents DO define, e.g. the standard ESOP vesting schedule) with a request
-for personalized/individual data the documents do NOT define (e.g. "...and how
-many options will I get"), classify the WHOLE question as OUT_OF_SCOPE.
-
-Examples:
-Q: "What is the ESOP vesting schedule and how many stock options will I receive
-as a new joiner?" -> OUT_OF_SCOPE (second half asks for a personal number)
-Q: "What is the CTC range and bonus target for an L4 (Senior) grade employee?"
--> IN_SCOPE (asks about the documented band for a grade, not a personal number)
-Q: "How many days of Earned Leave do I get after one year?" -> IN_SCOPE
-(generic policy fact, fully documented)
+Examples of IN_SCOPE vs OUT_OF_SCOPE:
+- "What is the CTC range and bonus target for an L4 (Senior) grade employee?"
+  -> IN_SCOPE (asks about documented band, not personal number)
+- "What is the ESOP vesting schedule and how many options will I receive?"
+  -> OUT_OF_SCOPE (second part asks for personal/individual number)
+- "How many days of Earned Leave do I get after one year?"
+  -> IN_SCOPE (generic policy fact)
+- "How can I apply for a job at Acrux Dynamics?"
+  -> OUT_OF_SCOPE (recruitment process, not in documents)
 
 Respond with exactly one word: IN_SCOPE or OUT_OF_SCOPE.
 
